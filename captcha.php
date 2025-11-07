@@ -10,25 +10,25 @@ if (!extension_loaded('gd')) {
 
 $code = $_SESSION['captcha_code'] ?? '';
 if ($code === '') { $code = 'ERROR'; }
-session_write_close(); // рендерим без блокировки сессии
+session_write_close();
 
-// ===== настройки =====
-$margin    = 12;  // поля по краям
-$stepNom   = 40;  // базовый шаг между символами
-$stepMin   = 28;  // минимальный шаг
-$glyphPad  = 6;   // запас к ширине глифа (AA/наклон)
-$angleMax  = 8;   // макс. наклон, градусов
-$sizeMin   = 20;  // pt
-$sizeMax   = 28;  // pt
-$yJitter   = 6;   // вертикальный разброс базовой линии, px
+//настройки
+$margin    = 12;
+$stepNom   = 40;
+$stepMin   = 28;
+$glyphPad  = 6;
+$angleMax  = 8;
+$sizeMin   = 20;
+$sizeMax   = 28;
+$yJitter   = 6;
 
-// ===== фон =====
+//фон
 $bgPath = __DIR__ . DIRECTORY_SEPARATOR . 'noise.jpg';
 $srcBg  = @imagecreatefromjpeg($bgPath);
 $srcW   = $srcBg ? imagesx($srcBg) : 0;
 $srcH   = $srcBg ? imagesy($srcBg) : 0;
 
-// ===== шрифт =====
+//шрифт
 $fontCandidates = [
   'C:\\Windows\\Fonts\\arial.ttf',
   'C:\\Windows\\Fonts\\tahoma.ttf',
@@ -37,39 +37,33 @@ $fontCandidates = [
 ];
 $fontFile = null; foreach ($fontCandidates as $f) if (is_readable($f)) { $fontFile = $f; break; }
 
-// ===== предрасчёт параметров и экстентов (ПРОХОД 1) =====
+//предрасчёт параметров
 $chars = preg_split('//u', $code, -1, PREG_SPLIT_NO_EMPTY);
 $params = [];
 $cursorX = 0;
 
-// экстенты всей строки относительно базовой линии Y=0 и X=0
 $extXmin = 0; $extXmax = 0; $extYmin = 0; $extYmax = 0;
 $first = true;
 
 foreach ($chars as $ch) {
-  // случайные параметры символа
+  //случайные параметры символа
   $size  = random_int($sizeMin, $sizeMax);
   $angle = random_int(-$angleMax, $angleMax);
-  $dy    = random_int(-$yJitter, $yJitter); // вертикальный джиттер
+  $dy    = random_int(-$yJitter, $yJitter);
 
-  // bbox символа относительно (0,0) базовой линии
   if ($fontFile && function_exists('imagettfbbox')) {
     $bb = imagettfbbox($size, $angle, $fontFile, $ch);
-    // min/max по X/Y
     $minX = min($bb[0], $bb[2], $bb[4], $bb[6]);
     $maxX = max($bb[0], $bb[2], $bb[4], $bb[6]);
     $minY = min($bb[1], $bb[3], $bb[5], $bb[7]);
     $maxY = max($bb[1], $bb[3], $bb[5], $bb[7]);
     $glyphW = $maxX - $minX;
   } else {
-    // фолбэк для bitmap-шрифта
     $minX = 0; $maxX = 9; $minY = -8; $maxY = 8; $glyphW = 9;
   }
 
-  // реальный advance: минимум stepNom, но не меньше ширины глифа + подушечка
   $advance = max($stepNom, $glyphW + $glyphPad, $stepMin);
 
-  // экстенты текущего символа в строке (учитываем его X и вертикальный джиттер)
   $chXmin = $cursorX + $minX;
   $chXmax = $cursorX + $maxX;
   $chYmin = $dy + $minY;
@@ -90,22 +84,19 @@ foreach ($chars as $ch) {
     'ch' => $ch,
     'size' => $size,
     'angle' => $angle,
-    'dx' => $cursorX, // базовый X символа
-    'dy' => $dy,      // вертикальный джиттер
+    'dx' => $cursorX,
+    'dy' => $dy,
   ];
 
-  $cursorX += $advance; // переносим перо для следующего символа
+  $cursorX += $advance;
 }
 
-// итоговые размеры холста (прибавляем поля); высоту не опускаем ниже 90 и высоты фона
 $width  = (int)ceil(($extXmax - $extXmin) + 2*$margin);
 $height = (int)ceil(max(90, $srcH, ($extYmax - $extYmin) + 2*$margin));
 
-// смещения базовой линии, чтобы ВСЁ попало внутрь с полями
 $offsetX = (int)floor($margin - $extXmin);
 $offsetY = (int)floor($margin - $extYmin);
 
-// ===== создаём холст и кладём фон (тайлинг) =====
 $im = imagecreatetruecolor($width, $height);
 if ($srcBg) {
   for ($y = 0; $y < $height; $y += $srcH) {
@@ -119,7 +110,6 @@ if ($srcBg) {
   imagefilledrectangle($im, 0, 0, $width, $height, $bg);
 }
 
-// ===== рендер (ПРОХОД 2) =====
 $textColor = imagecolorallocate($im, 20, 20, 20);
 
 foreach ($params as $p) {
@@ -132,7 +122,6 @@ foreach ($params as $p) {
   }
 }
 
-// лёгкие помехи
 for ($i = 0; $i < 10; $i++) {
   $col = imagecolorallocatealpha($im, random_int(0,255), random_int(0,255), random_int(0,255), 100);
   imageline($im, random_int(0,$width), random_int(0,$height),
