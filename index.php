@@ -2,7 +2,6 @@
 session_start();
 
 function gen_code(int $min=5, int $max=6): string {
-  // латиница без 0/O и 1/I + цифры 2-9
   $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   $len = random_int($min, $max);
   $s = '';
@@ -10,7 +9,6 @@ function gen_code(int $min=5, int $max=6): string {
   return $s;
 }
 
-// Нормализация ввода: пробелы→убрать, кириллицу-дублёры→латиница, в ВЕРХНИЙ регистр
 function normalize_code(string $s): string {
   $s = trim($s);
   $s = preg_replace('/\s+/u', '', $s);
@@ -23,15 +21,13 @@ function normalize_code(string $s): string {
 }
 
 $feedback = null;
-$debugPayload = null; // <<< для вывода в консоль
+$debugPayload = null;
 
-// первый заход или ручное обновление
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   if (empty($_SESSION['captcha_code']) || isset($_GET['regen'])) {
     $_SESSION['captcha_code'] = gen_code();
   }
 } else {
-  // Сравнение (без смены кода на неуспехе)
   $user_raw = $_POST['captcha'] ?? '';
   $user     = normalize_code($user_raw);
   $expected_raw = $_SESSION['captcha_code'] ?? '';
@@ -42,13 +38,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   $feedback = $ok ? '✅ Корректно! Вы человек 😎'
                   : '❌ Некорректно, попробуйте ещё раз.';
 
-  // Для отладки в консоль (выведем ТОЛЬКО при неверном вводе + ?debug=1)
   if (!$ok) {
     $debugPayload = [
-      'user_raw'             => $user_raw,
-      'user_normalized'      => $user,
-      'expected_raw'         => $expected_raw,
-      'expected_normalized'  => $expected,
+      'user_raw' => $user_raw,
+      'user_normalized' => $user,
+      'expected_raw' => $expected_raw,
+      'expected_normalized' => $expected,
     ];
   }
 
@@ -62,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Контроль знаний — CAPTCHA</title>
+  <title>CAPTCHA</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.6}
@@ -77,9 +72,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   </style>
 </head>
 <body>
-  <h1>Контроль знаний (PHP CAPTCHA)</h1>
+  <h1>PHP CAPTCHA</h1>
   <div class="card">
-    <p><strong>Введите символы с изображения</strong> и отправьте форму.</p>
+    <p>Введите символы с изображения и отправьте форму.</p>
 
     <div class="row" style="margin:10px 0 14px;">
       <img id="capimg" class="img" src="captcha.php?ts=<?=rawurlencode(microtime(true))?>" alt="CAPTCHA">
@@ -96,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     <?php endif; ?>
 
     <?php if ($debugPayload && isset($_GET['debug'])): ?>
-      <!-- !!! ВРЕМЕННАЯ ОТЛАДКА: печать в консоль браузера -->
+      <!--Проверка в консои-->
       <script>
         console.groupCollapsed('CAPTCHA DEBUG');
         console.warn('Неверный ввод. Сравнение (raw/normalized):');
